@@ -48,6 +48,26 @@ void _showPermissionSettingsMessage(BuildContext context, String message) {
   );
 }
 
+/// Big Play design tokens (Round 4 · design A).
+class BigPlay {
+  static const lime = Color(0xFF1ED760);
+  static const limeDeep = Color(0xFF0FA34E);
+  static const danger = Color(0xFFFF4E5E);
+  static const dangerDeep = Color(0xFFD93748);
+  static const teal = Color(0xFF2DD4BF);
+  static const tealDeep = Color(0xFF0E9F8A);
+  static const darkBg = Color(0xFF0B0E0C);
+  static const darkSurface = Color(0xFF161B17);
+  static const darkLine = Color(0xFF232B25);
+  static const darkInk = Color(0xFFF2F5F0);
+  static const darkMuted = Color(0xFF8DA295);
+  static const lightBg = Color(0xFFF1F3EE);
+  static const lightSurface = Color(0xFFFFFFFF);
+  static const lightLine = Color(0xFFE2E8E2);
+  static const lightInk = Color(0xFF0D130F);
+  static const lightMuted = Color(0xFF67766C);
+}
+
 void main() async {
   WidgetsBinding widgetsBinding = WidgetsFlutterBinding.ensureInitialized();
   FlutterNativeSplash.preserve(widgetsBinding: widgetsBinding);
@@ -390,7 +410,7 @@ class AppProvider extends ChangeNotifier {
       icon: 'ic_stat_notification',
       importance: Importance.max,
       priority: Priority.max,
-      color: channelId.contains('fast') ? Colors.orange : Colors.blue,
+      color: channelId.contains('fast') ? Colors.orange : const Color(0xFF0FA34E),
       playSound: true,
       enableLights: true,
       styleInformation: BigTextStyleInformation(body),
@@ -588,8 +608,16 @@ class AppProvider extends ChangeNotifier {
       }
 
       final String rawType = data['type'] as String? ?? 'expense';
+      final String? rawCategory = data['category'] as String?;
+      // Business receive-money notifications (Jumbe) and disbursed loans
+      // are money IN, not invisible "transfers".
+      final bool moneyInTransfer = (rawType == 'transfer' || rawType == 'business_transfer') &&
+          (rawCategory == 'jumbe_notification' ||
+              rawCategory == 'loan_disbursement');
       // Map incoming categories to appropriate core types
-      final String type = (rawType == 'sale' || rawType == 'income')
+      final String type = (rawType == 'sale' ||
+              rawType == 'income' ||
+              moneyInTransfer)
           ? 'sale'
           : (rawType == 'bank_saving' || rawType == 'savings'
               ? 'savings'
@@ -1262,6 +1290,7 @@ class AppProvider extends ChangeNotifier {
     int quantity = 1,
     required String description,
     String? stockItemId,
+    String? sourceTransactionId,
     DateTime? customDate,
     String? scannedImagePath,
     String? cashNote,
@@ -1277,6 +1306,7 @@ class AppProvider extends ChangeNotifier {
             ? cashNote!.trim()
             : description,
         stockItemId: stockItemId,
+        sourceTransactionId: sourceTransactionId,
         date: customDate ?? DateTime.now(),
         imagePath: scannedImagePath,
       );
@@ -1334,6 +1364,7 @@ class AppProvider extends ChangeNotifier {
     required String description,
     String? type,
     String? stockItemId,
+    String? sourceTransactionId,
   }) async {
     try {
       final index = _transactions.indexWhere((t) => t.id == id);
@@ -1369,7 +1400,7 @@ class AppProvider extends ChangeNotifier {
           fee: old.fee,
           fulizaBalance: old.fulizaBalance,
           category: old.category,
-          sourceTransactionId: old.sourceTransactionId,
+          sourceTransactionId: sourceTransactionId,
           counterpartyName: old.counterpartyName,
           counterpartyPhone: old.counterpartyPhone,
           jumbeId: old.jumbeId,
@@ -1599,21 +1630,21 @@ class MyApp extends StatelessWidget {
           ],
           supportedLocales: languages.map((l) => Locale(l['code']!)).toList(),
           theme: ThemeData(
-            fontFamily: 'Roboto',
+            fontFamily: 'Outfit',
             colorScheme: ColorScheme.fromSeed(
-              seedColor: const Color(0xFF2563EB),
+              seedColor: BigPlay.limeDeep,
               brightness: Brightness.light,
             ),
-            scaffoldBackgroundColor:
-                const Color(0xFFEFF6FF), // Matches your Home gradient start
+            scaffoldBackgroundColor: BigPlay.lightBg,
             useMaterial3: true,
           ),
           darkTheme: ThemeData(
-            fontFamily: 'Roboto',
+            fontFamily: 'Outfit',
             colorScheme: ColorScheme.fromSeed(
-              seedColor: Colors.blue,
+              seedColor: BigPlay.lime,
               brightness: Brightness.dark,
             ),
+            scaffoldBackgroundColor: BigPlay.darkBg,
             useMaterial3: true,
           ),
           themeMode:
@@ -1815,7 +1846,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                       prefs.setBool('reliability_prompt_shown', true);
                     },
                     style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.blue,
+                        backgroundColor: const Color(0xFF0FA34E),
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(vertical: 16),
                         shape: RoundedRectangleBorder(
@@ -1911,8 +1942,8 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
               blastDirectionality: BlastDirectionality.explosive,
               shouldLoop: false,
               colors: const [
-                Colors.blue,
-                Colors.lightBlueAccent,
+                Color(0xFF2DD4BF),
+                Color(0xFF1ED760),
                 Colors.white,
               ],
               emissionFrequency: 0.05,
@@ -1925,22 +1956,32 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
       floatingActionButton: _currentIndex == 0
           ? FloatingActionButton(
               onPressed: () => _showDailyGoalsForm(context),
-              backgroundColor: const Color(0xFF2563EB),
-              elevation: 8,
+              backgroundColor:
+                  Theme.of(context).brightness == Brightness.dark
+                      ? BigPlay.lime
+                      : BigPlay.limeDeep,
+              foregroundColor:
+                  Theme.of(context).brightness == Brightness.dark
+                      ? const Color(0xFF04150A)
+                      : Colors.white,
+              elevation: 6,
               shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16)),
-              child: const Icon(Icons.add, color: Colors.white, size: 32),
+                  borderRadius: BorderRadius.circular(18)),
+              child: const Icon(Icons.add, size: 30),
             )
           : null,
       bottomNavigationBar: Container(
         decoration: BoxDecoration(
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.1),
-              blurRadius: 20,
-              offset: const Offset(0, -5),
+          color: Theme.of(context).brightness == Brightness.dark
+              ? BigPlay.darkSurface
+              : Colors.white,
+          border: Border(
+            top: BorderSide(
+              color: Theme.of(context).brightness == Brightness.dark
+                  ? BigPlay.darkLine
+                  : BigPlay.lightLine,
             ),
-          ],
+          ),
         ),
         child: ClipRRect(
           borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
@@ -1950,7 +1991,9 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                 duration: const Duration(milliseconds: 250),
                 curve: Curves.fastOutSlowIn),
             type: BottomNavigationBarType.fixed,
-            selectedItemColor: Colors.blue,
+            selectedItemColor: Theme.of(context).brightness == Brightness.dark
+                ? BigPlay.lime
+                : BigPlay.limeDeep,
             unselectedItemColor: Colors.grey,
             selectedFontSize: 12,
             unselectedFontSize: 12,
@@ -2023,20 +2066,7 @@ class HomePage extends StatelessWidget {
         .fold(0.0, (sum, tx) => sum + tx.amount);
 
     return Container(
-      decoration: BoxDecoration(
-        // Line 470
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: Theme.of(context).brightness == Brightness.dark
-              ? [const Color(0xFF0F172A), const Color(0xFF1E293B)]
-              : [
-                  const Color(0xFFEFF6FF),
-                  const Color(0xFFE0E7FF),
-                  const Color(0xFFF3E8FF)
-                ],
-        ),
-      ),
+      color: Theme.of(context).scaffoldBackgroundColor,
       child: SafeArea(
         bottom: false,
         child: ListView(
@@ -2075,21 +2105,20 @@ class HomePage extends StatelessWidget {
                         errorBuilder: (_, __, ___) => const Icon(
                             Icons.account_balance_wallet,
                             size: 36,
-                            color: Colors.blue),
+                            color: const Color(0xFF0FA34E)),
                       ),
                     ),
                     const SizedBox(width: 10),
-                    ShaderMask(
-                      shaderCallback: (bounds) => const LinearGradient(
-                        colors: [Color(0xFF2563EB), Color(0xFF9333EA)],
-                      ).createShader(bounds),
-                      child: Text(
-                        t['appName'] ?? 'StocKipa',
-                        style: const TextStyle(
-                            fontSize: 26,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.white),
-                      ),
+                    Text(
+                      t['appName'] ?? 'StocKipa',
+                      style: TextStyle(
+                          fontSize: 26,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.5,
+                          color:
+                              Theme.of(context).brightness == Brightness.dark
+                                  ? BigPlay.lime
+                                  : BigPlay.lightInk),
                     ),
                   ],
                 ),
@@ -2135,31 +2164,27 @@ class HomePage extends StatelessWidget {
             LayoutBuilder(
               builder: (context, constraints) {
                 final stacked = largeText || constraints.maxWidth < 360;
-                final saleButton = _buildActionButton(
+                final saleButton = _buildBigPlayButton(
                   context: context,
                   label: t['addSale'] ?? 'Add Sale',
                   icon: Icons.trending_up_rounded,
-                  gradient: const LinearGradient(
-                    colors: [
-                      Color(0xFF2563EB),
-                      Color(0xFF3B82F6),
-                      Color(0xFF60A5FA)
-                    ],
-                  ),
+                  filled: true,
                   onTap: () => _showTransactionForm(context, 'sale'),
                 );
-                final expenseButton = _buildActionButton(
+                final expenseButton = _buildBigPlayButton(
                   context: context,
                   label: t['addExpense'] ?? 'Add Expense',
                   icon: Icons.trending_down_rounded,
-                  gradient: const LinearGradient(
-                    colors: [
-                      Color(0xFFF43F5E),
-                      Color(0xFFE11D48),
-                      Color(0xFFEC4899)
-                    ],
-                  ),
+                  filled: false,
                   onTap: () => _showTransactionForm(context, 'expense'),
+                );
+                final scanButton = _buildBigPlayButton(
+                  context: context,
+                  label: t['scanBill'] ?? 'Scan',
+                  icon: Icons.camera_alt_rounded,
+                  filled: false,
+                  onTap: () => _handleBillScan(context),
+                  square: !stacked,
                 );
 
                 if (stacked) {
@@ -2168,34 +2193,24 @@ class HomePage extends StatelessWidget {
                       saleButton,
                       const SizedBox(height: 12),
                       expenseButton,
+                      const SizedBox(height: 12),
+                      scanButton,
                     ],
                   );
                 }
 
                 return Row(
                   children: [
-                    Expanded(child: saleButton),
-                    const SizedBox(width: 16),
-                    Expanded(child: expenseButton),
+                    Expanded(flex: 2, child: saleButton),
+                    const SizedBox(width: 10),
+                    Expanded(flex: 1.4, child: expenseButton),
+                    const SizedBox(width: 10),
+                    scanButton,
                   ],
                 );
               },
             ),
-            const SizedBox(height: 16),
-            _buildActionButton(
-              context: context,
-              label: t['scanBill'] ?? 'Scan Bill / Currency',
-              icon: Icons.camera_alt_rounded,
-              gradient: const LinearGradient(
-                colors: [
-                  Color(0xFF8B5CF6),
-                  Color(0xFF7C3AED),
-                  Color(0xFF6D28D9)
-                ],
-              ),
-              onTap: () => _handleBillScan(context),
-            ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 20),
             DailyMoneySummary(
               income: dailySales,
               expenses: dailyExpenses,
@@ -2228,52 +2243,65 @@ class HomePage extends StatelessWidget {
     );
   }
 
-  Widget _buildActionButton({
+  /// Big Play pill button: lime filled primary or outlined surface pill.
+  Widget _buildBigPlayButton({
     required BuildContext context,
     required String label,
     required IconData icon,
-    required Gradient gradient,
+    required bool filled,
     required VoidCallback onTap,
+    bool square = false,
   }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final accent = isDark ? BigPlay.lime : BigPlay.limeDeep;
+    final surface = isDark ? BigPlay.darkSurface : BigPlay.lightSurface;
+    final lineColor = isDark ? BigPlay.darkLine : BigPlay.lightLine;
+    final ink = isDark ? BigPlay.darkInk : BigPlay.lightInk;
+    final danger = isDark ? const Color(0xFFFF7A85) : BigPlay.dangerDeep;
+    final isExpense = icon == Icons.trending_down_rounded;
+
+    final Color fg = filled
+        ? (isDark ? const Color(0xFF04150A) : Colors.white)
+        : (isExpense ? danger : ink);
+
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.all(20),
+        height: square ? 52 : null,
+        width: square ? 52 : null,
+        padding: square ? EdgeInsets.zero : const EdgeInsets.symmetric(vertical: 14),
         decoration: BoxDecoration(
-          gradient: gradient,
-          borderRadius: BorderRadius.circular(20),
+          color: filled ? accent : surface,
+          borderRadius: BorderRadius.circular(999),
+          border: filled ? null : Border.all(color: lineColor, width: 1.5),
           boxShadow: [
             BoxShadow(
-              color: gradient.colors.first.withValues(alpha: 0.3),
-              blurRadius: 20,
-              offset: const Offset(0, 10),
+              color: (filled ? accent : Colors.black)
+                  .withValues(alpha: isDark ? 0.35 : 0.18),
+              blurRadius: 14,
+              offset: const Offset(0, 5),
             ),
           ],
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.2),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Icon(icon, color: Colors.white, size: 24),
-            ),
-            const SizedBox(width: 12),
-            Flexible(
-              child: Text(
-                label,
-                softWrap: true,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
+            Icon(icon, color: fg, size: square ? 22 : 20),
+            if (!square) ...[
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                    color: fg,
+                  ),
                 ),
               ),
-            ),
+            ],
           ],
         ),
       ),
@@ -2440,7 +2468,7 @@ class HomePage extends StatelessWidget {
                   style: const TextStyle(
                       fontSize: 36,
                       fontWeight: FontWeight.bold,
-                      color: Colors.blue),
+                      color: const Color(0xFF0FA34E)),
                   decoration: InputDecoration(
                     prefixText: provider.getCurrencySymbol(),
                     border: OutlineInputBorder(
@@ -2908,7 +2936,7 @@ class _CameraScannerScreenState extends State<CameraScannerScreen> {
                   style: const TextStyle(
                       color: Colors.white, fontWeight: FontWeight.bold)),
               selected: _isAutoMode,
-              selectedColor: Colors.blueAccent,
+              selectedColor: const Color(0xFF0FA34E),
               backgroundColor: Colors.black54,
               onSelected: (_) => _toggleAutoMode(),
             ),
@@ -2969,7 +2997,7 @@ class _CameraScannerScreenState extends State<CameraScannerScreen> {
                         onPressed: _takePhotoAndProcess,
                         backgroundColor: Colors.white,
                         child: const Icon(Icons.camera_alt,
-                            color: Colors.blue, size: 40)),
+                            color: const Color(0xFF0FA34E), size: 40)),
                     if (_scannedList.isNotEmpty) ...[
                       FloatingActionButton.extended(
                         onPressed: () => Navigator.pop(
@@ -3010,7 +3038,7 @@ class BoundingBoxPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = Colors.blueAccent
+      ..color = const Color(0xFF0FA34E)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 3.0;
 
@@ -3031,7 +3059,7 @@ class BoundingBoxPainter extends CustomPainter {
             color: Colors.white,
             fontSize: 14,
             fontWeight: FontWeight.bold,
-            backgroundColor: Colors.blueAccent),
+            backgroundColor: const Color(0xFF0FA34E)),
       );
       final textPainter = TextPainter(
         text: textSpan,
@@ -3100,15 +3128,7 @@ class _TrackingPageState extends State<TrackingPage> {
     // mode controller initialized in initState
 
     return Container(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: Theme.of(context).brightness == Brightness.dark
-              ? [const Color(0xFF0F172A), const Color(0xFF1E293B)]
-              : [const Color(0xFFEFF6FF), const Color(0xFFE0E7FF)],
-        ),
-      ),
+      color: Theme.of(context).scaffoldBackgroundColor,
       child: SafeArea(
         bottom: false,
         child: Column(
@@ -3120,17 +3140,15 @@ class _TrackingPageState extends State<TrackingPage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const SizedBox(height: 12),
-                    ShaderMask(
-                      shaderCallback: (bounds) => const LinearGradient(
-                        colors: [Color(0xFF2563EB), Color(0xFF9333EA)],
-                      ).createShader(bounds),
-                      child: Text(
-                        t['tracking'] ?? 'Tracking',
-                        style: const TextStyle(
-                          fontSize: 28,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white,
-                        ),
+                    Text(
+                      t['tracking'] ?? 'Tracking',
+                      style: TextStyle(
+                        fontSize: 28,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.5,
+                        color: Theme.of(context).brightness == Brightness.dark
+                            ? BigPlay.lime
+                            : BigPlay.lightInk,
                       ),
                     ),
                     const SizedBox(height: 8),
@@ -3260,8 +3278,8 @@ class _TrackingPageState extends State<TrackingPage> {
                                   gradient: isSelected
                                       ? const LinearGradient(
                                           colors: [
-                                            Color(0xFF2563EB),
-                                            Color(0xFF4F46E5)
+                                            Color(0xFF0FA34E),
+                                            Color(0xFF1ED760)
                                           ],
                                         )
                                       : null,
@@ -3442,7 +3460,7 @@ class _TrackingPageState extends State<TrackingPage> {
                     Text(
                       "${t['moneyIn'] ?? 'Money In'}: ${provider.formatCurrency(totalSales)}",
                       style: const TextStyle(
-                          color: Colors.blueAccent,
+                          color: const Color(0xFF0FA34E),
                           fontWeight: FontWeight.bold),
                     ),
                     Text(
@@ -3483,7 +3501,7 @@ class _TrackingPageState extends State<TrackingPage> {
               ));
               txWidgets.addAll(manualTxs.map((transaction) {
                 final Color effectiveColor = transaction.type == 'sale'
-                    ? Colors.blueAccent
+                    ? const Color(0xFF0FA34E)
                     : transaction.type == 'savings'
                         ? Colors.green
                         : Colors.red;
@@ -3584,7 +3602,7 @@ class _TrackingPageState extends State<TrackingPage> {
                 Text(period,
                     style: const TextStyle(
                         fontSize: 22, fontWeight: FontWeight.bold)),
-                Icon(Icons.analytics_outlined, color: Colors.blue.shade300),
+                Icon(Icons.analytics_outlined, color: const Color(0xFF0FA34E).withValues(alpha: 0.6)),
               ],
             ),
           ),
@@ -3719,7 +3737,7 @@ class _TrackingPageState extends State<TrackingPage> {
     final bool isWithdrawal = transaction.category == 'withdrawal' ||
         transaction.description.toLowerCase().contains('withdraw');
     final Color effectiveColor = transaction.type == 'sale'
-        ? Colors.blueAccent
+        ? const Color(0xFF0FA34E)
         : transaction.type == 'savings'
             ? Colors.green
             : Colors.red;
@@ -3774,15 +3792,7 @@ class StockPage extends StatelessWidget {
     );
 
     return Container(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: Theme.of(context).brightness == Brightness.dark
-              ? [const Color(0xFF0F172A), const Color(0xFF1E293B)]
-              : [const Color(0xFFEFF6FF), const Color(0xFFE0E7FF)],
-        ),
-      ),
+      color: Theme.of(context).scaffoldBackgroundColor,
       child: SafeArea(
         bottom: false,
         child: ListView(
@@ -3794,18 +3804,16 @@ class StockPage extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const SizedBox(height: 12),
-                    ShaderMask(
-                      shaderCallback: (bounds) => const LinearGradient(
-                        colors: [Color(0xFF2563EB), Color(0xFF9333EA)],
-                      ).createShader(bounds),
-                      child: Text(
-                        t['stockManagement'] ?? 'Inventory',
-                        softWrap: true,
-                        style: const TextStyle(
-                          fontSize: 28,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white,
-                        ),
+                    Text(
+                      t['stockManagement'] ?? 'Inventory',
+                      softWrap: true,
+                      style: TextStyle(
+                        fontSize: 28,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.5,
+                        color: Theme.of(context).brightness == Brightness.dark
+                            ? BigPlay.lime
+                            : BigPlay.lightInk,
                       ),
                     ),
                     const SizedBox(height: 4),
@@ -3820,21 +3828,21 @@ class StockPage extends StatelessWidget {
                     ),
                   ],
                 );
+                final isDarkStock = Theme.of(context).brightness == Brightness.dark;
                 final addStockButton = Container(
                   decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [
-                        Color(0xFF2563EB),
-                        Color(0xFF4338CA),
-                        Color(0xFF4F46E5)
-                      ],
-                    ),
-                    borderRadius: BorderRadius.circular(16),
+                    color: isDarkStock
+                        ? BigPlay.lime
+                        : BigPlay.limeDeep,
+                    borderRadius: BorderRadius.circular(999),
                     boxShadow: [
                       BoxShadow(
-                        color: Colors.blue.withValues(alpha: 0.3),
-                        blurRadius: 20,
-                        offset: const Offset(0, 10),
+                        color: (isDarkStock
+                                ? BigPlay.lime
+                                : BigPlay.limeDeep)
+                            .withValues(alpha: 0.35),
+                        blurRadius: 16,
+                        offset: const Offset(0, 6),
                       ),
                     ],
                   ),
@@ -4057,7 +4065,7 @@ class StockPage extends StatelessWidget {
                             '$symbol${provider.formatAmount(expectedSales)}'),
                         buildInfoRow(t['expectedProfit'] ?? 'Exp. Profit',
                             '$symbol${provider.formatAmount(expectedProfit)}',
-                            valueColor: Colors.blue),
+                            valueColor: const Color(0xFF0FA34E)),
                         const Divider(),
                         if (isCountable)
                           buildInfoRow(t['quantity'] ?? 'Stock Left',
@@ -4150,32 +4158,22 @@ class SettingsPage extends StatelessWidget {
     final t = provider.translations;
 
     return Container(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: Theme.of(context).brightness == Brightness.dark
-              ? [const Color(0xFF0F172A), const Color(0xFF1E293B)]
-              : [const Color(0xFFEFF6FF), const Color(0xFFE0E7FF)],
-        ),
-      ),
+      color: Theme.of(context).scaffoldBackgroundColor,
       child: SafeArea(
         bottom: false,
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
           children: [
             const SizedBox(height: 12),
-            ShaderMask(
-              shaderCallback: (bounds) => const LinearGradient(
-                colors: [Color(0xFF2563EB), Color(0xFF9333EA)],
-              ).createShader(bounds),
-              child: Text(
-                t['settings'] ?? 'Settings',
-                style: const TextStyle(
-                  fontSize: 28,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.white,
-                ),
+            Text(
+              t['settings'] ?? 'Settings',
+              style: TextStyle(
+                fontSize: 28,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.5,
+                color: Theme.of(context).brightness == Brightness.dark
+                    ? BigPlay.lime
+                    : BigPlay.lightInk,
               ),
             ),
             const SizedBox(height: 8),
@@ -4233,7 +4231,7 @@ class SettingsPage extends StatelessWidget {
             buildSettingCard(
               context,
               icon: Icons.language,
-              iconColor: Colors.blue,
+              iconColor: const Color(0xFF0FA34E),
               title: t['language'] ?? 'Language',
               subtitle: t['chooseLanguage'] ?? 'Choose your preferred language',
               child: DropdownButtonFormField<String>(
@@ -4328,7 +4326,7 @@ class SettingsPage extends StatelessWidget {
             buildSettingCard(
               context,
               icon: Icons.info_outline,
-              iconColor: Colors.indigo,
+              iconColor: const Color(0xFF0E9F8A),
               title: 'App version',
               subtitle: 'Version 1.0.0',
               child: const Text('StocKipa finance tracker'),
@@ -4387,24 +4385,27 @@ class SettingsPage extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(24),
               decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [Color(0xFFEFF6FF), Color(0xFFE0E7FF)],
-                ),
+                color: Theme.of(context).brightness == Brightness.dark
+                    ? BigPlay.darkSurface
+                    : BigPlay.lightSurface,
                 borderRadius: BorderRadius.circular(20),
+                border: Border.all(
+                  color: Theme.of(context).brightness == Brightness.dark
+                      ? BigPlay.darkLine
+                      : BigPlay.lightLine,
+                ),
               ),
               child: Column(
                 children: [
-                  ShaderMask(
-                    shaderCallback: (bounds) => const LinearGradient(
-                      colors: [Color(0xFF2563EB), Color(0xFF9333EA)],
-                    ).createShader(bounds),
-                    child: const Text(
-                      'StocKipa',
-                      style: TextStyle(
-                        fontSize: 24,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.white,
-                      ),
+                  Text(
+                    'StocKipa',
+                    style: TextStyle(
+                      fontSize: 24,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.5,
+                      color: Theme.of(context).brightness == Brightness.dark
+                          ? BigPlay.lime
+                          : BigPlay.lightInk,
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -4541,75 +4542,164 @@ class TransactionForm extends StatefulWidget {
   State<TransactionForm> createState() => _TransactionFormState();
 }
 
+/// One row of the cash-sale ledger table.
+class _LedgerLine {
+  final TextEditingController name;
+  final TextEditingController amount;
+
+  _LedgerLine({String nameText = '', String amountText = ''})
+      : name = TextEditingController(text: nameText),
+        amount = TextEditingController(text: amountText);
+}
+
 class _TransactionFormState extends State<TransactionForm> {
-  late TextEditingController amountController;
-  late TextEditingController descriptionController;
-  late TextEditingController quantityController;
+  late String selectedType;
+  bool mpesaSource = false;
+  final List<_LedgerLine> _lines = [];
   late TextEditingController notesController;
-  bool isSaving = false;
   String? selectedStockId;
-  int previousQuantity = 1;
+  double _total = 0;
 
   @override
   void initState() {
     super.initState();
-    amountController = TextEditingController(
-      text: widget.editingTransaction != null
-          ? (widget.editingTransaction!.amount % 1 == 0
-              ? widget.editingTransaction!.amount.toInt().toString()
-              : widget.editingTransaction!.amount.toString())
-          : (widget.initialAmount != null
-              ? (widget.initialAmount! % 1 == 0
-                  ? widget.initialAmount!.toInt().toString()
-                  : widget.initialAmount!.toString())
-              : ''),
-    );
-    quantityController = TextEditingController(
-        text: widget.editingTransaction?.quantity.toString() ?? '1');
-    previousQuantity = int.tryParse(quantityController.text) ?? 1;
-    quantityController.addListener(onQuantityChanged);
-    isSaving = widget.editingTransaction?.type == 'savings';
+    final tx = widget.editingTransaction;
+    selectedType = tx == null
+        ? widget.type
+        : (tx.type == 'transfer' ? 'expense' : tx.type);
+    mpesaSource = tx?.sourceTransactionId != null;
 
-    String desc = widget.editingTransaction?.description ?? '';
+    String desc = tx?.description ?? '';
     String notes = '';
-    // Extract notes if they were saved in the "Item (Notes)" format
     if (desc.contains(' (') && desc.endsWith(')')) {
       final parts = desc.split(' (');
       desc = parts[0];
       notes = parts[1].substring(0, parts[1].length - 1);
     }
-
-    descriptionController = TextEditingController(text: desc);
+    // For M-PESA entries show the counterparty, not the whole SMS.
+    if (tx != null &&
+        tx.sourceTransactionId != null &&
+        (tx.counterpartyName?.trim().isNotEmpty ?? false)) {
+      desc = tx.counterpartyName!.trim();
+    }
     notesController = TextEditingController(text: notes);
-    selectedStockId = widget.editingTransaction?.stockItemId;
+    selectedStockId = tx?.stockItemId;
+
+    String amountText = '';
+    if (tx != null) {
+      amountText = tx.amount % 1 == 0
+          ? tx.amount.toInt().toString()
+          : tx.amount.toString();
+    } else if (widget.initialAmount != null) {
+      amountText = widget.initialAmount! % 1 == 0
+          ? widget.initialAmount!.toInt().toString()
+          : widget.initialAmount!.toString();
+    }
+    _lines.add(_LedgerLine(nameText: desc, amountText: amountText));
+    for (final line in _lines) {
+      line.amount.addListener(_recalcTotal);
+    }
+    _recalcTotal();
   }
 
-  void onQuantityChanged() {
-    final newQty = int.tryParse(quantityController.text) ?? 1;
-    if (newQty != previousQuantity && newQty > 0) {
-      final currentAmount = double.tryParse(amountController.text) ?? 0.0;
-      if (currentAmount > 0) {
-        final unitPrice = currentAmount / previousQuantity;
-        final newAmount = unitPrice * newQty;
-
-        setState(() {
-          amountController.text = newAmount % 1 == 0
-              ? newAmount.toInt().toString()
-              : newAmount.toStringAsFixed(2).replaceAll(RegExp(r'\.?0+$'), '');
-        });
-      }
-      previousQuantity = newQty;
+  void _recalcTotal() {
+    double sum = 0;
+    for (final line in _lines) {
+      sum += double.tryParse(line.amount.text.trim()) ?? 0;
     }
+    if (!mounted) {
+      _total = sum;
+      return;
+    }
+    setState(() => _total = sum);
+  }
+
+  void _addLine() {
+    final line = _LedgerLine();
+    line.amount.addListener(_recalcTotal);
+    setState(() => _lines.add(line));
+  }
+
+  void _removeLine(int index) {
+    if (_lines.length == 1) {
+      // Always keep at least one line; clear it instead.
+      // (clear() fires the amount listener, which calls setState itself)
+      _lines.first.name.clear();
+      _lines.first.amount.clear();
+      return;
+    }
+    _lines[index].amount.removeListener(_recalcTotal);
+    setState(() {
+      _lines[index].name.dispose();
+      _lines[index].amount.dispose();
+      _lines.removeAt(index);
+    });
+    _recalcTotal();
   }
 
   @override
   void dispose() {
-    quantityController.removeListener(onQuantityChanged);
-    amountController.dispose();
-    descriptionController.dispose();
-    quantityController.dispose();
+    for (final line in _lines) {
+      line.amount.removeListener(_recalcTotal);
+      line.name.dispose();
+      line.amount.dispose();
+    }
     notesController.dispose();
     super.dispose();
+  }
+
+  Future<void> _save(AppProvider provider) async {
+    final t = provider.translations;
+    final names = _lines
+        .map((l) => l.name.text.trim())
+        .where((n) => n.isNotEmpty)
+        .toList();
+    final String defaultName = selectedType == 'savings'
+        ? (t['saved'] ?? 'Saved')
+        : (selectedType == 'sale'
+            ? (t['cashSale'] ?? 'Cash Sale')
+            : (t['expense'] ?? 'Expense'));
+    final String name = names.isNotEmpty ? names.join(', ') : defaultName;
+    final notes = notesController.text.trim();
+    final String combinedDesc = notes.isEmpty ? name : '$name ($notes)';
+    final int qty = _lines
+            .where((l) => (double.tryParse(l.amount.text.trim()) ?? 0) > 0)
+            .length;
+
+    try {
+      if (widget.editingTransaction != null) {
+        await provider.updateTransaction(
+          id: widget.editingTransaction!.id,
+          amount: _total,
+          quantity: qty < 1 ? 1 : qty,
+          description: combinedDesc,
+          type: selectedType,
+          stockItemId: selectedStockId,
+          sourceTransactionId: mpesaSource
+              ? (widget.editingTransaction!.sourceTransactionId ??
+                  'manual_mpesa_${DateTime.now().millisecondsSinceEpoch}')
+              : null,
+        );
+      } else {
+        await provider.addTransaction(
+          type: selectedType,
+          amount: _total,
+          quantity: qty < 1 ? 1 : qty,
+          description: combinedDesc,
+          stockItemId: selectedStockId,
+          sourceTransactionId: mpesaSource
+              ? 'manual_mpesa_${DateTime.now().millisecondsSinceEpoch}'
+              : null,
+        );
+      }
+      if (context.mounted) Navigator.pop(context);
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error: ${e.toString()}')),
+        );
+      }
+    }
   }
 
   @override
@@ -4617,15 +4707,282 @@ class _TransactionFormState extends State<TransactionForm> {
     final provider = Provider.of<AppProvider>(context);
     final t = provider.translations;
     final symbol = provider.getCurrencySymbol();
-    final bool isMpesaUpdate =
-        widget.editingTransaction?.sourceTransactionId != null;
-    final String transactionTypeLabel = isMpesaUpdate
-        ? 'MPESA'
-        : (isSaving
-            ? (t['savings'] ?? 'Savings')
-            : (widget.type == 'sale'
-                ? (t['sale'] ?? 'Sale')
-                : (t['expense'] ?? 'Expense')));
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final accent = isDark ? BigPlay.lime : BigPlay.limeDeep;
+    final teal = isDark ? BigPlay.teal : BigPlay.tealDeep;
+    final danger = isDark ? BigPlay.danger : BigPlay.dangerDeep;
+    final surface = isDark ? BigPlay.darkSurface : BigPlay.lightSurface;
+    final lineColor = isDark ? BigPlay.darkLine : BigPlay.lightLine;
+    final ink = isDark ? BigPlay.darkInk : BigPlay.lightInk;
+    final muted = isDark ? BigPlay.darkMuted : BigPlay.lightMuted;
+
+    final String title = widget.editingTransaction != null
+        ? (t['editTransaction'] ?? 'Edit Transaction')
+        : (selectedType == 'sale'
+            ? (t['newCashSale'] ?? 'New Cash Sale')
+            : (selectedType == 'savings'
+                ? (t['savings'] ?? 'Savings')
+                : (t['newExpense'] ?? 'New Expense')));
+
+    Widget typeChip(String value, String label, IconData icon, Color color,
+        Color activeInk) {
+      final bool active = selectedType == value;
+      return Expanded(
+        child: GestureDetector(
+          onTap: () => setState(() => selectedType = value),
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            decoration: BoxDecoration(
+              color: active ? color : Colors.transparent,
+              borderRadius: BorderRadius.circular(14),
+              border: active ? null : Border.all(color: lineColor, width: 1.5),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(icon, size: 15, color: active ? activeInk : muted),
+                const SizedBox(width: 5),
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w800,
+                      color: active ? activeInk : ink,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    Widget sourceChip(bool isMpesa, String label, IconData icon) {
+      final bool active = mpesaSource == isMpesa;
+      return Expanded(
+        child: GestureDetector(
+          onTap: () => setState(() => mpesaSource = isMpesa),
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 9),
+            decoration: BoxDecoration(
+              color: active
+                  ? accent.withValues(alpha: isDark ? 0.22 : 0.14)
+                  : Colors.transparent,
+              borderRadius: BorderRadius.circular(12),
+              border:
+                  active ? null : Border.all(color: lineColor, width: 1.5),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(icon, size: 15, color: active ? accent : muted),
+                const SizedBox(width: 5),
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                      color: active ? accent : muted,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    Widget stockPicker = selectedType == 'sale'
+        ? LayoutBuilder(
+            builder: (context, constraints) {
+              return DropdownMenu<StockItem>(
+                width: constraints.maxWidth,
+                enableFilter: true,
+                requestFocusOnTap: false,
+                label: Text(
+                  '${t['itemName'] ?? 'Item Name'} (${t['optional'] ?? 'Optional'})',
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
+                inputDecorationTheme: InputDecorationTheme(
+                  border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14)),
+                  contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 16, vertical: 12),
+                ),
+                onSelected: (StockItem? item) {
+                  // Update controllers FIRST (their listeners call setState),
+                  // then rebuild once for the selection itself.
+                  if (item != null && _lines.isNotEmpty) {
+                    final cur =
+                        double.tryParse(_lines.first.amount.text) ?? 0;
+                    if (cur == 0) {
+                      _lines.first.name.text = item.name;
+                      _lines.first.amount.text =
+                          item.sellingPrice % 1 == 0
+                              ? item.sellingPrice.toInt().toString()
+                              : item.sellingPrice.toString();
+                    }
+                  }
+                  setState(() => selectedStockId = item?.id);
+                },
+                dropdownMenuEntries: provider.stockItems
+                    .map((item) => DropdownMenuEntry<StockItem>(
+                          value: item,
+                          label: item.name,
+                        ))
+                    .toList(),
+              );
+            },
+          )
+        : const SizedBox.shrink();
+
+    final labelStyle = TextStyle(
+        fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 1.1, color: muted);
+
+    final Widget ledgerHeader = Container(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: lineColor, width: 1.5)),
+      ),
+      child: Row(
+        children: [
+          SizedBox(
+              width: 26,
+              child: Text('#', style: labelStyle)),
+          Expanded(
+              flex: 3,
+              child: Text((t['item'] ?? 'ITEM').toUpperCase(),
+                  style: labelStyle)),
+          Expanded(
+              flex: 2,
+              child: Text((t['amount'] ?? 'AMOUNT').toUpperCase(),
+                  style: labelStyle, textAlign: TextAlign.right)),
+          const SizedBox(width: 34),
+        ],
+      ),
+    );
+
+    final List<Widget> ledgerRows = [];
+    for (int i = 0; i < _lines.length; i++) {
+      final line = _lines[i];
+      ledgerRows.add(Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          SizedBox(
+            width: 26,
+            child: Text('${i + 1}',
+                style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                    color: muted)),
+          ),
+          Expanded(
+            flex: 3,
+            child: TextField(
+              controller: line.name,
+              style: TextStyle(
+                  fontSize: 13.5, fontWeight: FontWeight.w700, color: ink),
+              decoration: InputDecoration(
+                isDense: true,
+                border: InputBorder.none,
+                hintText: t['itemName'] ?? 'Item name',
+                hintStyle: TextStyle(
+                    color: muted.withValues(alpha: 0.6), fontSize: 12),
+              ),
+            ),
+          ),
+          Expanded(
+            flex: 2,
+            child: TextField(
+              controller: line.amount,
+              keyboardType:
+                  const TextInputType.numberWithOptions(decimal: true),
+              textAlign: TextAlign.right,
+              style: TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w800,
+                  color: ink,
+                  fontFamily: 'Outfit'),
+              decoration: InputDecoration(
+                isDense: true,
+                border: InputBorder.none,
+                prefixText: '$symbol ',
+                prefixStyle: TextStyle(color: muted, fontSize: 10),
+              ),
+            ),
+          ),
+          SizedBox(
+            width: 34,
+            child: IconButton(
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(),
+              icon: Icon(Icons.close,
+                  size: 16, color: danger.withValues(alpha: 0.7)),
+              onPressed: () => _removeLine(i),
+            ),
+          ),
+        ],
+      ));
+      if (i < _lines.length - 1) {
+        ledgerRows.add(Divider(height: 1, color: lineColor));
+      }
+    }
+
+    final Widget addLineButton = GestureDetector(
+      onTap: _addLine,
+      child: Container(
+        width: double.infinity,
+        margin: const EdgeInsets.only(top: 8),
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: lineColor, width: 1.5),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.add, size: 16, color: accent),
+            const SizedBox(width: 4),
+            Text(t['addLine'] ?? 'Add line',
+                style: TextStyle(
+                    fontSize: 12, fontWeight: FontWeight.w800, color: accent)),
+          ],
+        ),
+      ),
+    );
+
+    final Widget totalRow = Container(
+      margin: const EdgeInsets.only(top: 12),
+      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 14),
+      decoration: BoxDecoration(
+        color: accent.withValues(alpha: isDark ? 0.14 : 0.09),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        children: [
+          Text(t['totalLabel'] ?? 'TOTAL', style: labelStyle.copyWith(color: accent)),
+          Expanded(
+            child: Text(
+              provider.formatCurrency(_total),
+              textAlign: TextAlign.right,
+              style: TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.5,
+                  color: accent),
+            ),
+          ),
+        ],
+      ),
+    );
 
     return Container(
       decoration: BoxDecoration(
@@ -4636,7 +4993,7 @@ class _TransactionFormState extends State<TransactionForm> {
         bottom: MediaQuery.of(context).viewInsets.bottom,
       ),
       child: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.all(20),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -4646,231 +5003,128 @@ class _TransactionFormState extends State<TransactionForm> {
               children: [
                 Expanded(
                   child: Text(
-                    isMpesaUpdate
-                        ? 'MPESA'
-                        : '${widget.editingTransaction != null ? (t['edit'] ?? 'Edit') : (t['add'] ?? 'Add')} $transactionTypeLabel',
+                    title,
                     softWrap: true,
-                    style: const TextStyle(
-                        fontSize: 24, fontWeight: FontWeight.bold),
+                    style: TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.4,
+                        color: ink),
                   ),
                 ),
                 IconButton(
                   onPressed: () => Navigator.pop(context),
-                  icon: const Icon(Icons.close),
+                  icon: Icon(Icons.close, color: muted),
                 ),
               ],
             ),
-            const SizedBox(height: 24),
-            if (widget.type == 'sale')
-              LayoutBuilder(
-                builder: (context, constraints) {
-                  return DropdownMenu<StockItem>(
-                    width: constraints.maxWidth,
-                    controller: descriptionController,
-                    label: Text(
-                        '${t['itemName'] ?? 'Item Name'} (${t['optional'] ?? 'Optional'})',
-                        style: const TextStyle(fontWeight: FontWeight.bold)),
-                    enableFilter: true,
-                    requestFocusOnTap: true,
-                    inputDecorationTheme: InputDecorationTheme(
-                      border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12)),
-                      contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 16, vertical: 12),
-                    ),
-                    onSelected: (StockItem? item) {
-                      setState(() {
-                        selectedStockId = item?.id;
-                        if (item != null &&
-                            widget.type == 'sale' &&
-                            amountController.text.isEmpty) {
-                          amountController.text = item.sellingPrice % 1 == 0
-                              ? item.sellingPrice.toInt().toString()
-                              : item.sellingPrice.toString();
-                        }
-                      });
-                    },
-                    dropdownMenuEntries: provider.stockItems
-                        .map((item) => DropdownMenuEntry<StockItem>(
-                              value: item,
-                              label: item.name,
-                            ))
-                        .toList(),
-                  );
-                },
-              )
-            else
-              TextField(
-                controller: descriptionController,
-                decoration: InputDecoration(
-                  labelText:
-                      '${t['itemName'] ?? 'Item Name'} (${t['optional'] ?? 'Optional'})',
-                  border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12)),
-                  contentPadding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                ),
+            const SizedBox(height: 14),
+
+            // --- Type: fix misclassified messages (sale / expense / savings)
+            Row(children: [
+              typeChip('sale', t['sale'] ?? 'Sale',
+                  Icons.trending_up_rounded, accent,
+                  isDark ? const Color(0xFF04150A) : Colors.white),
+              const SizedBox(width: 8),
+              typeChip('expense', t['expense'] ?? 'Expense',
+                  Icons.trending_down_rounded, danger, Colors.white),
+              const SizedBox(width: 8),
+              typeChip('savings', t['savings'] ?? 'Savings',
+                  Icons.savings_rounded, teal,
+                  isDark ? const Color(0xFF04211C) : Colors.white),
+            ]),
+            const SizedBox(height: 12),
+
+            // --- Source: Cash (manual) vs M-PESA — move between lists
+            Row(children: [
+              sourceChip(
+                  false, t['cash'] ?? 'Cash', Icons.payments_rounded),
+              const SizedBox(width: 8),
+              sourceChip(true, t['mpesaSource'] ?? 'M-PESA',
+                  Icons.smartphone_rounded),
+            ]),
+            const SizedBox(height: 4),
+            Text(
+              t['changeSourceHint'] ??
+                  'Switch source to move it between the Cash and M-PESA lists',
+              style: TextStyle(fontSize: 10, color: muted),
+            ),
+            const SizedBox(height: 14),
+            stockPicker,
+            const SizedBox(height: 6),
+
+            // --- Cash-sale ledger table
+            Container(
+              padding: const EdgeInsets.fromLTRB(14, 10, 14, 14),
+              decoration: BoxDecoration(
+                color: surface,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: lineColor),
               ),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                Expanded(
-                  flex: 2,
-                  child: buildInputLabel(t['amount'] ?? 'Amount', symbol),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  flex: 1,
-                  child: buildInputLabel(t['quantity'] ?? 'Qty', null),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                Expanded(
-                  flex: 2,
-                  child: TextField(
-                    controller: amountController,
-                    keyboardType:
-                        const TextInputType.numberWithOptions(decimal: true),
-                    decoration: InputDecoration(
-                      prefixText: symbol,
-                      border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12)),
-                      contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 16, vertical: 12),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  flex: 1,
-                  child: TextField(
-                    controller: quantityController,
-                    keyboardType: TextInputType.number,
-                    decoration: InputDecoration(
-                      border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12)),
-                      contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 16, vertical: 12),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            if (widget.type == 'expense') ...[
-              const SizedBox(height: 16),
-              SwitchListTile(
-                title: Text(t['markAsSaving'] ?? "Mark as Saving",
-                    style: const TextStyle(fontWeight: FontWeight.bold)),
-                subtitle: Text(t['markAsSavingDesc'] ??
-                    "Transaction will be tracked as bank savings"),
-                value: isSaving,
-                onChanged: (val) => setState(() => isSaving = val),
+              child: Column(
+                children: [
+                  ledgerHeader,
+                  ...ledgerRows,
+                  addLineButton,
+                  totalRow,
+                ],
               ),
-            ],
-            const SizedBox(height: 16),
+            ),
+            const SizedBox(height: 14),
             Text(
                 '${t['description'] ?? 'Additional Notes / Description'} (${t['optional'] ?? 'Optional'})',
-                style: const TextStyle(fontWeight: FontWeight.bold)),
+                style:
+                    TextStyle(fontWeight: FontWeight.bold, color: ink)),
             const SizedBox(height: 8),
             TextField(
               controller: notesController,
               maxLines: 2,
+              style: TextStyle(color: ink),
               decoration: InputDecoration(
-                border:
-                    OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                contentPadding: const EdgeInsets.all(16),
+                border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14)),
+                contentPadding: const EdgeInsets.all(14),
                 hintText: t['extraDetailsHint'] ?? 'Any extra details...',
+                hintStyle: TextStyle(color: muted, fontSize: 12),
               ),
             ),
-            const SizedBox(height: 24),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () => Navigator.pop(context),
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12)),
-                    ),
-                    child: Text(t['cancel'] ?? 'Cancel'),
-                  ),
+            const SizedBox(height: 18),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
+                onPressed: _total <= 0 ? null : () => _save(provider),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: accent,
+                  disabledBackgroundColor:
+                      accent.withValues(alpha: isDark ? 0.2 : 0.15),
+                  foregroundColor:
+                      isDark ? const Color(0xFF04150A) : Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(999)),
+                  elevation: 0,
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: ElevatedButton(
-                    onPressed: () async {
-                      final amount = double.tryParse(amountController.text);
-                      final qty = int.tryParse(quantityController.text) ?? 1;
-                      if (amount != null && amount > 0 && qty > 0) {
-                        final defaultName = isSaving
-                            ? (t['saved'] ?? 'Saved')
-                            : (widget.type == 'sale'
-                                ? (t['sale'] ?? 'Sale')
-                                : (t['expense'] ?? 'Expense'));
-                        final name = descriptionController.text.trim().isEmpty
-                            ? defaultName
-                            : descriptionController.text.trim();
-
-                        final combinedDesc = notesController.text.isEmpty
-                            ? name
-                            : "$name (${notesController.text})";
-                        try {
-                          if (widget.editingTransaction != null) {
-                            await provider.updateTransaction(
-                              id: widget.editingTransaction!.id,
-                              amount: amount,
-                              quantity: qty,
-                              description: combinedDesc,
-                              type: isSaving ? 'savings' : widget.type,
-                              stockItemId: selectedStockId,
-                            );
-                          } else {
-                            await provider.addTransaction(
-                              type: isSaving ? 'savings' : widget.type,
-                              amount: amount,
-                              quantity: qty,
-                              description: combinedDesc,
-                              stockItemId: selectedStockId,
-                            );
-                          }
-                          if (context.mounted) Navigator.pop(context);
-                        } catch (e) {
-                          if (context.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(content: Text('Error: ${e.toString()}')),
-                            );
-                          }
-                        }
-                      }
-                    },
-                    style: ElevatedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12)),
-                      backgroundColor: widget.type == 'sale'
-                          ? Colors.blueAccent
-                          : (isSaving ? Colors.green : Colors.red),
-                      foregroundColor: Colors.white,
-                    ),
-                    child: Text(widget.editingTransaction != null
-                        ? (t['update'] ?? 'Update')
-                        : (t['add'] ?? 'Add')),
-                  ),
+                child: Text(
+                  widget.editingTransaction != null
+                      ? (t['update'] ?? 'Update')
+                      : (t['save'] ?? 'Save'),
+                  style: const TextStyle(
+                      fontSize: 15, fontWeight: FontWeight.w800),
                 ),
-              ],
+              ),
+            ),
+            const SizedBox(height: 6),
+            Center(
+              child: TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: Text(t['cancel'] ?? 'Cancel',
+                    style: TextStyle(color: muted)),
+              ),
             ),
           ],
         ),
       ),
     );
-  }
-
-  Widget buildInputLabel(String label, String? prefix) {
-    return Text(label, style: const TextStyle(fontWeight: FontWeight.bold));
   }
 }
 
@@ -4907,7 +5161,7 @@ class GoalTrackerCard extends StatelessWidget {
               blurRadius: 10,
               offset: const Offset(0, 4)),
         ],
-        border: Border.all(color: Colors.blue.withValues(alpha: 0.1)),
+        border: Border.all(color: const Color(0xFF0FA34E).withValues(alpha: 0.25)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -4923,7 +5177,7 @@ class GoalTrackerCard extends StatelessWidget {
                       fontWeight: FontWeight.bold, fontSize: 16),
                 ),
               ),
-              const Icon(Icons.auto_graph, size: 18, color: Colors.blue),
+              const Icon(Icons.auto_graph, size: 18, color: Color(0xFF0FA34E)),
             ],
           ),
           const SizedBox(height: 16),
@@ -4933,7 +5187,7 @@ class GoalTrackerCard extends StatelessWidget {
               totals['sales']!,
               provider.dailySaleTarget,
               symbol,
-              Colors.blue,
+              const Color(0xFF0FA34E),
               provider,
             ),
           if (provider.dailyExpenseLimit > 0)
@@ -4952,7 +5206,7 @@ class GoalTrackerCard extends StatelessWidget {
               totals['savings']!,
               provider.dailySavingTarget,
               symbol,
-              Colors.green,
+              const Color(0xFF0E9F8A),
               provider,
             ),
         ],
@@ -5209,13 +5463,13 @@ class _DailyGoalsFormState extends State<DailyGoalsForm> {
               const SizedBox(height: 16),
             ],
             buildGoalField(t['saleTarget'] ?? 'Daily Sale Target',
-                saleController, symbol, Colors.green),
+                saleController, symbol, const Color(0xFF0FA34E)),
             const SizedBox(height: 12),
             buildGoalField(t['expenseLimit'] ?? 'Daily Expense Limit',
                 expenseController, symbol, Colors.red),
             const SizedBox(height: 12),
             buildGoalField(t['savingTarget'] ?? 'Daily Saving Target',
-                savingController, symbol, Colors.blue),
+                savingController, symbol, const Color(0xFF0E9F8A)),
             const SizedBox(height: 24),
             SizedBox(
               width: double.infinity,
@@ -5239,7 +5493,7 @@ class _DailyGoalsFormState extends State<DailyGoalsForm> {
                   if (context.mounted) Navigator.pop(context);
                 },
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.blue,
+                  backgroundColor: const Color(0xFF0FA34E),
                   foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(vertical: 16),
                   shape: RoundedRectangleBorder(
@@ -5501,7 +5755,7 @@ class _StockFormState extends State<StockForm> {
                       padding: const EdgeInsets.symmetric(vertical: 16),
                       shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12)),
-                      backgroundColor: Colors.blue,
+                      backgroundColor: const Color(0xFF0FA34E),
                       foregroundColor: Colors.white,
                     ),
                     child: Text(widget.editingItem != null
@@ -5562,80 +5816,104 @@ class DailyMoneySummary extends StatelessWidget {
   Widget build(BuildContext context) {
     final provider = Provider.of<AppProvider>(context);
     final t = provider.translations;
-    final largeText = MediaQuery.textScalerOf(context).scale(1) >= 1.3 ||
-        MediaQuery.sizeOf(context).width < 380;
-    final todaySummary = [
-      _buildSummaryColumn(
-          t['moneyIn'] ?? 'Money In', income, provider, Colors.white),
-      _buildSummaryColumn(
-          t['totalExpenses'] ?? 'Expenses', expenses, provider, Colors.white70),
-      _buildSummaryColumn(
-          t['savings'] ?? 'Savings', savings, provider, Colors.white70),
-    ];
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final accent = isDark ? BigPlay.lime : BigPlay.limeDeep;
+    final danger = isDark ? BigPlay.danger : BigPlay.dangerDeep;
+    final teal = isDark ? BigPlay.teal : BigPlay.tealDeep;
+    final surface = isDark ? BigPlay.darkSurface : BigPlay.lightSurface;
+    final lineColor = isDark ? BigPlay.darkLine : BigPlay.lightLine;
+    final muted = isDark ? BigPlay.darkMuted : BigPlay.lightMuted;
+    final ink = isDark ? BigPlay.darkInk : BigPlay.lightInk;
+
+    Widget statColumn(String label, double amount, Color color) {
+      return Expanded(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Text(label.toUpperCase(),
+                style: TextStyle(
+                    fontSize: 9,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 1.1,
+                    color: muted)),
+            const SizedBox(height: 3),
+            Text(provider.formatCurrency(amount),
+                style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.3,
+                    color: color)),
+          ],
+        ),
+      );
+    }
 
     return Container(
       margin: margin,
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-            colors: [Color(0xFF2563EB), Color(0xFF4F46E5)]),
-        borderRadius: BorderRadius.circular(20),
+        color: surface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: lineColor),
         boxShadow: [
           BoxShadow(
-            color: Colors.blue.withValues(alpha: 0.3),
-            blurRadius: 10,
-            offset: const Offset(0, 5),
+            color: Colors.black.withValues(alpha: isDark ? 0.32 : 0.08),
+            blurRadius: 18,
+            offset: const Offset(0, 8),
           ),
         ],
       ),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            t['dailySummary'] ?? 'Today\'s Performance',
-            style: const TextStyle(
-              color: Colors.white,
-              fontWeight: FontWeight.bold,
-              fontSize: 16,
-            ),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  t['dailySummary'] ?? "Today's Performance",
+                  style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 1.2,
+                      color: accent),
+                ),
+              ),
+              Icon(Icons.trending_up_rounded, size: 16, color: accent),
+            ],
           ),
-          const SizedBox(height: 12),
-          if (largeText)
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: todaySummary
-                  .map((item) => Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 6),
-                        child: item,
-                      ))
-                  .toList(),
-            )
-          else
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceAround,
-              children: todaySummary,
-            ),
+          const SizedBox(height: 6),
+          Text(
+            provider.formatCurrency(income),
+            style: TextStyle(
+                fontSize: 36,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -1,
+                height: 1.1,
+                color: accent),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            t['moneyIn'] ?? 'Money In',
+            style: TextStyle(
+                fontSize: 11, fontWeight: FontWeight.w600, color: muted),
+          ),
+          const SizedBox(height: 14),
+          Container(
+            height: 1,
+            color: lineColor,
+            margin: const EdgeInsets.only(bottom: 12),
+          ),
+          Row(
+            children: [
+              statColumn(t['totalExpenses'] ?? 'Expenses', expenses, danger),
+              Container(width: 1, height: 26, color: lineColor),
+              statColumn(t['savings'] ?? 'Savings', savings, teal),
+              Container(width: 1, height: 26, color: lineColor),
+              statColumn(t['profit'] ?? 'Net', income - expenses, ink),
+            ],
+          ),
         ],
       ),
-    );
-  }
-
-  Widget _buildSummaryColumn(
-      String label, double amount, AppProvider provider, Color color) {
-    return Column(
-      children: [
-        Text(
-          label,
-          style: TextStyle(color: color.withValues(alpha: 0.7), fontSize: 10),
-        ),
-        Text(
-          provider.formatCurrency(amount),
-          style: TextStyle(
-            color: color,
-            fontSize: 13,
-            fontWeight: FontWeight.w500,
-          ),
-        ),
-      ],
     );
   }
 }
@@ -5652,10 +5930,46 @@ class TransactionList extends StatelessWidget {
     required this.onDelete,
   });
 
+  Widget _sectionChip(BuildContext context, String text, Color color) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: isDark ? 0.18 : 0.12),
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text(
+        text,
+        style: TextStyle(
+            fontSize: 8.5, fontWeight: FontWeight.w800, color: color),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final provider = Provider.of<AppProvider>(context);
     final t = provider.translations;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final accent = isDark ? BigPlay.lime : BigPlay.limeDeep;
+    final danger = isDark ? BigPlay.danger : BigPlay.dangerDeep;
+    final teal = isDark ? BigPlay.teal : BigPlay.tealDeep;
+    final surface = isDark ? BigPlay.darkSurface : BigPlay.lightSurface;
+    final lineColor = isDark ? BigPlay.darkLine : BigPlay.lightLine;
+    final ink = isDark ? BigPlay.darkInk : BigPlay.lightInk;
+    final muted = isDark ? BigPlay.darkMuted : BigPlay.lightMuted;
+
+    Color typeColor(String type) => type == 'sale'
+        ? accent
+        : type == 'savings'
+            ? teal
+            : (type == 'transfer' ? muted : danger);
+    IconData typeIcon(String type) => type == 'savings'
+        ? Icons.savings_rounded
+        : (type == 'sale'
+            ? Icons.trending_up_rounded
+            : Icons.trending_down_rounded);
+
     final manualTxs =
         transactions.where((t) => t.sourceTransactionId == null).toList();
     final autoTxs =
@@ -5665,170 +5979,202 @@ class TransactionList extends StatelessWidget {
       return Container(
         padding: const EdgeInsets.all(48),
         decoration: BoxDecoration(
-          // Line 1900
-          color: Theme.of(context).brightness == Brightness.dark
-              ? Colors.white.withValues(alpha: 0.05)
-              : Colors.white.withValues(alpha: 0.8),
-          borderRadius: BorderRadius.circular(20),
+          color: surface,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: lineColor),
         ),
         child: Column(
           children: [
             Icon(Icons.receipt_long_rounded,
-                size: 80, color: Colors.grey.shade400),
+                size: 72, color: muted.withValues(alpha: 0.5)),
             const SizedBox(height: 16),
             Text(
               t['noTransactions'] ?? 'No Transactions',
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              style: TextStyle(
+                  fontSize: 17, fontWeight: FontWeight.w800, color: ink),
             ),
             const SizedBox(height: 8),
             Text(
               t['noTransactionsDesc'] ?? 'Your transactions will appear here',
               textAlign: TextAlign.center,
-              style: const TextStyle(color: Colors.grey),
+              style: TextStyle(color: muted, fontSize: 12),
             ),
           ],
         ),
       );
     }
 
+    Widget tile(Transaction tx, {IconData? icon}) => Container(
+          width: 44,
+          height: 44,
+          decoration: BoxDecoration(
+            color: typeColor(tx.type).withValues(alpha: isDark ? 0.16 : 0.12),
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Icon(icon ?? typeIcon(tx.type),
+              color: typeColor(tx.type), size: 20),
+        );
+
+    Widget cashRow(Transaction tx) {
+      final color = typeColor(tx.type);
+      return ListTile(
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+        leading: tile(tx),
+        title: Row(
+          children: [
+            Flexible(
+              child: Text(
+                tx.description,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                    fontWeight: FontWeight.w800, fontSize: 13.5, color: ink),
+              ),
+            ),
+            const SizedBox(width: 6),
+            _sectionChip(context, 'CASH', accent),
+          ],
+        ),
+        subtitle: Text(
+          DateFormat.jm().format(tx.date),
+          style: TextStyle(fontSize: 11, color: muted),
+        ),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              provider.formatCurrency(tx.amount),
+              style: TextStyle(
+                  fontWeight: FontWeight.w800,
+                  fontSize: 14,
+                  letterSpacing: -0.3,
+                  color: color),
+            ),
+            _buildActionMenu(context, tx, t),
+          ],
+        ),
+      );
+    }
+
+    Widget mpesaRow(Transaction tx) {
+      final bool isWithdrawal = tx.category == 'withdrawal' ||
+          tx.description.toLowerCase().contains('withdraw');
+      final color = typeColor(tx.type);
+      final bool isIncomeLike = tx.type == 'sale' || tx.type == 'savings';
+      final IconData icon = (isIncomeLike || isWithdrawal)
+          ? Icons.trending_up_rounded
+          : Icons.trending_down_rounded;
+
+      return ListTile(
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+        leading: tile(tx, icon: icon),
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Flexible(
+                  child: MpesaRichText(
+                    text: tx.description,
+                    highlightColor: color,
+                    style: const TextStyle(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 12.5,
+                        height: 1.25),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                _sectionChip(context, 'M-PESA', teal),
+              ],
+            ),
+            const SizedBox(height: 3),
+            Text(
+              '${tx.type == 'sale' ? (t['received'] ?? 'Received') : (tx.type == 'savings' ? (t['deposited'] ?? 'Deposited') : (tx.type == 'transfer' ? (t['moved'] ?? 'Moved') : (t['sent'] ?? 'Sent')))} '
+              '${provider.formatCurrency(tx.amount)}'
+              '${tx.balance != null ? " · Bal ${provider.formatCurrency(tx.balance!)}" : ""}',
+              style: TextStyle(fontSize: 10.5, color: muted),
+            ),
+          ],
+        ),
+        trailing: _buildActionMenu(context, tx, t, isMpesa: true),
+      );
+    }
+
     return Container(
       decoration: BoxDecoration(
-        color: Theme.of(context).brightness == Brightness.dark
-            ? Colors.white.withValues(alpha: 0.05)
-            : Colors.white.withValues(alpha: 0.8),
-        borderRadius: BorderRadius.circular(20),
+        color: surface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: lineColor),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+            child: Row(
               children: [
-                Text(
-                  t['allTransactions'] ?? 'All Transactions',
-                  style: const TextStyle(
-                      fontSize: 18, fontWeight: FontWeight.bold),
+                Expanded(
+                  child: Text(
+                    t['allTransactions'] ?? 'All Transactions',
+                    style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.3,
+                        color: ink),
+                  ),
                 ),
                 Text(
-                  '${transactions.length} ${t['total']}',
-                  style: const TextStyle(color: Colors.grey, fontSize: 12),
+                  '${transactions.length} ${t['total'] ?? 'total'}',
+                  style: TextStyle(
+                      color: muted,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600),
                 ),
               ],
             ),
           ),
-          const Divider(height: 1),
+          Divider(height: 1, color: lineColor),
           if (manualTxs.isNotEmpty) ...[
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-              child: Text(t['manualEntrySection'] ?? 'Manual Entries',
-                  style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 14,
-                      color: Colors.grey)),
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
+              child: Row(
+                children: [
+                  _sectionChip(context, 'CASH', accent),
+                  const SizedBox(width: 6),
+                  Text(
+                    t['manualEntrySection'] ?? 'Manual Entries',
+                    style: TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 12,
+                        color: muted),
+                  ),
+                ],
+              ),
             ),
-            ...manualTxs.map((transaction) {
-              final color = transaction.type == 'sale'
-                  ? Colors.blueAccent
-                  : transaction.type == 'savings'
-                      ? Colors.green
-                      : Colors.red;
-              return Material(
-                color: Colors.transparent,
-                child: ListTile(
-                  contentPadding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                  tileColor: color.withValues(alpha: 0.05),
-                  title: Text(
-                    transaction.description,
-                    style: const TextStyle(
-                        fontWeight: FontWeight.bold, fontSize: 15),
-                  ),
-                  subtitle: Text(
-                    DateFormat.yMd().add_jm().format(transaction.date),
-                    style: const TextStyle(fontSize: 11, color: Colors.grey),
-                  ),
-                  trailing: Wrap(
-                    alignment: WrapAlignment.end,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    spacing: 4,
-                    children: [
-                      Text(
-                        provider.formatCurrency(transaction.amount),
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 16,
-                          color: color,
-                        ),
-                      ),
-                      _buildActionMenu(context, transaction, t),
-                    ],
-                  ),
-                ),
-              );
-            }),
+            ...manualTxs.map(cashRow),
           ],
           if (manualTxs.isNotEmpty && autoTxs.isNotEmpty)
-            const SizedBox(height: 32),
+            Divider(height: 1, color: lineColor),
           if (autoTxs.isNotEmpty) ...[
-            if (manualTxs.isNotEmpty)
-              Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                child: Text(t['mpesaSection'] ?? 'M-Pesa Transactions',
-                    style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 14,
-                        color: Colors.grey)),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
+              child: Row(
+                children: [
+                  _sectionChip(context, 'M-PESA', teal),
+                  const SizedBox(width: 6),
+                  Text(
+                    t['mpesaSection'] ?? 'M-Pesa Transactions',
+                    style: TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 12,
+                        color: muted),
+                  ),
+                ],
               ),
-            ...autoTxs.map((transaction) {
-              final bool isWithdrawal = transaction.category == 'withdrawal' ||
-                  transaction.description.toLowerCase().contains('withdraw');
-              final Color effectiveColor = transaction.type == 'sale'
-                  ? Colors.blueAccent
-                  : transaction.type == 'savings'
-                      ? Colors.green
-                      : Colors.red;
-              final bool isIncomeLike =
-                  transaction.type == 'sale' || transaction.type == 'savings';
-              final IconData icon = (isIncomeLike || isWithdrawal)
-                  ? Icons.trending_up_rounded
-                  : Icons.trending_down_rounded;
-
-              return ListTile(
-                contentPadding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                tileColor: effectiveColor.withValues(alpha: 0.05),
-                trailing:
-                    _buildActionMenu(context, transaction, t, isMpesa: true),
-                leading: CircleAvatar(
-                  backgroundColor: effectiveColor.withValues(alpha: 0.2),
-                  child: Icon(icon, color: effectiveColor, size: 20),
-                ),
-                title: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    MpesaRichText(
-                      text: transaction.description,
-                      highlightColor: effectiveColor,
-                      style: const TextStyle(
-                          fontWeight: FontWeight.w500,
-                          fontSize: 14,
-                          height: 1.3),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      '${transaction.type == 'sale' ? (t['received'] ?? 'Received') : (transaction.type == 'savings' ? (t['deposited'] ?? 'Deposited') : (transaction.type == 'transfer' ? (t['moved'] ?? 'Moved') : (t['sent'] ?? 'Sent')))} '
-                      '${provider.formatCurrency(transaction.amount)} • '
-                      '${transaction.balance != null ? "Bal ${provider.formatCurrency(transaction.balance!)} • " : ""}'
-                      '${DateFormat.yMd().add_jm().format(transaction.date)}',
-                      style: const TextStyle(fontSize: 11, color: Colors.grey),
-                    ),
-                  ],
-                ),
-              );
-            }),
+            ),
+            ...autoTxs.map(mpesaRow),
           ],
         ],
       ),
@@ -5874,5 +6220,6 @@ class TransactionList extends StatelessWidget {
     );
   }
 }
+
 
 //haloo haloo this is the end it is finished
