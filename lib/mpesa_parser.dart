@@ -168,7 +168,8 @@ class MpesaMessageParser {
 
   static _Classification? _classify(String lower) {
     if (lower.contains('jumbeid') && lower.contains('new m-pesa balance')) {
-      return const _Classification('transfer', 'jumbe_notification');
+      // Jumbe = Safaricom business receive-money notifications: money IN.
+      return const _Classification('sale', 'jumbe_notification');
     }
 
     if ((lower.contains('reversal') || lower.contains('reversed')) &&
@@ -194,7 +195,8 @@ class MpesaMessageParser {
         (lower.contains('disbursed') ||
             lower.contains('credited') ||
             lower.contains('loan amount'))) {
-      return const _Classification('transfer', 'loan_disbursement');
+      // A disbursed loan lands in M-PESA: that is money coming in.
+      return const _Classification('sale', 'loan_disbursement');
     }
     if (lower.contains('fuliza m-pesa amount')) {
       return const _Classification('expense', 'fuliza_usage');
@@ -227,8 +229,27 @@ class MpesaMessageParser {
     if (lower.contains('deposited to your account')) {
       return const _Classification('sale', 'agent_deposit');
     }
-    if (lower.contains('paybill')) {
-      return const _Classification('expense', 'paybill');
+    // Money moved OUT through a PayBill (business/bank) is always an expense,
+    // never savings. Handles both "Paybill" and "Pay Bill" spellings.
+    final bool viaPaybill =
+        lower.contains('paybill') || lower.contains('pay bill');
+    if (viaPaybill) {
+      return _Classification(
+        'expense',
+        _mentionsBank(lower) ? 'bank_transfer' : 'paybill',
+      );
+    }
+
+    // "Transferred to" someone / a bank (not your own M-Shwari savings):
+    // money sent out of M-PESA, e.g. to someone's bank account.
+    if ((lower.contains('transferred to') ||
+            lower.contains('transferred ksh') ||
+            lower.contains('umehamishia')) &&
+        !lower.contains('your m-shwari account')) {
+      return _Classification(
+        'expense',
+        _mentionsBank(lower) ? 'bank_transfer' : 'send_money',
+      );
     }
     if (lower.contains('withdrawn at') || lower.contains('umetoa')) {
       return const _Classification('expense', 'withdrawal');
@@ -237,13 +258,36 @@ class MpesaMessageParser {
       return const _Classification('expense', 'airtime');
     }
     if (lower.contains('paid to') || lower.contains('umelipa')) {
-      return const _Classification('expense', 'buy_goods');
+      return _Classification(
+        'expense',
+        _mentionsBank(lower) ? 'bank_transfer' : 'buy_goods',
+      );
     }
-    if (lower.contains('sent to') || lower.contains('umetuma')) {
-      return const _Classification('expense', 'send_money');
+    // Generic savings products only when the message says YOU saved.
+    if (lower.contains('you have saved') || lower.contains('saved to')) {
+      return const _Classification('savings', 'savings_deposit');
+    }
+    if (lower.contains('sent to') ||
+        lower.contains('sent ksh') ||
+        lower.contains('umetuma')) {
+      return _Classification(
+        'expense',
+        (lower.contains('account') || _mentionsBank(lower))
+            ? 'bank_transfer'
+            : 'send_money',
+      );
     }
     return null;
   }
+
+  /// Kenyan banks & common bank keywords used to spot bank transfers.
+  static const List<String> _bankHints = [
+    'kcb', 'equity', 'co-op', 'coop', 'absa', 'stanbic', 'ncba',
+    'family bank', 'dtb', 'gtbank', 'bank of africa', 'barclays',
+    'standard chartered', 'i&m', 'spire', 'bank', 'benki',
+  ];
+
+  static bool _mentionsBank(String lower) => _bankHints.any(lower.contains);
 
   static String _extractParty(String message, String category) {
     final pattern = switch (category) {
@@ -256,7 +300,7 @@ class MpesaMessageParser {
           caseSensitive: false,
         ),
       'send_money' => RegExp(
-          r'(?:sent\s+to|umetuma\s+pesa\s+kwa)\s+(.+?)(?=\s+on\s+\d{1,2}/|\s+kiasi\b|$)',
+          r'(?:sent\s+(?:ksh[\d,.]*\s*)?to|umetuma\s+pesa\s+kwa)\s+(.+?)(?=\s+on\s+\d{1,2}/|\s+kiasi\b|$)',
           caseSensitive: false,
         ),
       'paybill' => RegExp(
@@ -269,6 +313,14 @@ class MpesaMessageParser {
         ),
       'withdrawal' => RegExp(
           r'(?:withdrawn\s+at|umetoa)\s+(.+?)(?=\s+on\s+\d{1,2}/|$)',
+          caseSensitive: false,
+        ),
+      'bank_transfer' => RegExp(
+          r'(?:sent\s+(?:ksh[\d,.]*\s*)?to|transferred\s+(?:ksh[\d,.]*\s*)?to|paid\s+to)\s+(.+?)(?=\s+(?:paybill|pay\s+bill|account|acc\b|on\s+\d{1,2}/)|$)',
+          caseSensitive: false,
+        ),
+      'savings_deposit' => RegExp(
+          r'(?:saved\s+(?:to|in)\s+|you\s+have\s+saved\s+)(.+?)(?=\s+on\s+\d{1,2}/|$)',
           caseSensitive: false,
         ),
       _ => null,
