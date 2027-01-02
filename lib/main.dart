@@ -2201,9 +2201,9 @@ class HomePage extends StatelessWidget {
 
                 return Row(
                   children: [
-                    Expanded(flex: 2, child: saleButton),
+                    Expanded(flex: 10, child: saleButton),
                     const SizedBox(width: 10),
-                    Expanded(flex: 1.4, child: expenseButton),
+                    Expanded(flex: 7, child: expenseButton),
                     const SizedBox(width: 10),
                     scanButton,
                   ],
