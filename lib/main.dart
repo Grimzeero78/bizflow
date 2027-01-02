@@ -1974,7 +1974,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
         decoration: BoxDecoration(
           color: Theme.of(context).brightness == Brightness.dark
               ? BigPlay.darkSurface
-              : Colors.white,
+              : BigPlay.lightSurface,
           border: Border(
             top: BorderSide(
               color: Theme.of(context).brightness == Brightness.dark
@@ -1983,37 +1983,65 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
             ),
           ),
         ),
-        child: ClipRRect(
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-          child: BottomNavigationBar(
-            currentIndex: _currentIndex,
-            onTap: (index) => _pageController.animateToPage(index,
-                duration: const Duration(milliseconds: 250),
-                curve: Curves.fastOutSlowIn),
-            type: BottomNavigationBarType.fixed,
-            selectedItemColor: Theme.of(context).brightness == Brightness.dark
-                ? BigPlay.lime
-                : BigPlay.limeDeep,
-            unselectedItemColor: Colors.grey,
-            selectedFontSize: 12,
-            unselectedFontSize: 12,
-            elevation: 0,
-            items: [
-              BottomNavigationBarItem(
-                icon: const Icon(Icons.home_rounded),
-                label: t['home'] ?? 'Home',
-              ),
-              BottomNavigationBarItem(
-                icon: const Icon(Icons.trending_up_rounded),
-                label: t['tracking'] ?? 'Tracking',
-              ),
-              BottomNavigationBarItem(
-                icon: const Icon(Icons.inventory_2_rounded),
-                label: t['stock'] ?? 'Stock',
-              ),
-              BottomNavigationBarItem(
-                icon: const Icon(Icons.settings_rounded),
-                label: t['settings'] ?? 'Settings',
+        child: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
+            child: Row(
+              children: [
+                _buildNavItem(
+                    context, 0, Icons.home_rounded, t['home'] ?? 'Home'),
+                _buildNavItem(
+                    context, 1, Icons.trending_up_rounded, t['tracking'] ?? 'Tracking'),
+                _buildNavItem(
+                    context, 2, Icons.inventory_2_rounded, t['stock'] ?? 'Stock'),
+                _buildNavItem(
+                    context, 3, Icons.settings_rounded, t['settings'] ?? 'Settings'),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Big Play nav item: the active tab gets a lime-tinted pill.
+  Widget _buildNavItem(
+      BuildContext context, int index, IconData icon, String label) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final active = _currentIndex == index;
+    final accent = isDark ? BigPlay.lime : BigPlay.limeDeep;
+    final muted = isDark ? BigPlay.darkMuted : BigPlay.lightMuted;
+
+    return Expanded(
+      child: GestureDetector(
+        onTap: () => _pageController.animateToPage(index,
+            duration: const Duration(milliseconds: 250),
+            curve: Curves.fastOutSlowIn),
+        behavior: HitTestBehavior.opaque,
+        child: Container(
+          margin: const EdgeInsets.symmetric(horizontal: 3),
+          padding: const EdgeInsets.symmetric(vertical: 7),
+          decoration: BoxDecoration(
+            color: active
+                ? accent.withValues(alpha: isDark ? 0.16 : 0.12)
+                : Colors.transparent,
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 22, color: active ? accent : muted),
+              const SizedBox(height: 2),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 9.5,
+                  fontWeight: active ? FontWeight.w800 : FontWeight.w600,
+                  color: active ? accent : muted,
+                ),
               ),
             ],
           ),
@@ -2041,7 +2069,6 @@ class HomePage extends StatelessWidget {
   Widget build(BuildContext context) {
     final provider = Provider.of<AppProvider>(context);
     final t = provider.translations;
-    final currentDate = DateFormat.yMMMMEEEEd().format(DateTime.now());
     final largeText = MediaQuery.textScalerOf(context).scale(1) >= 1.3 ||
         MediaQuery.sizeOf(context).width < 380;
 
@@ -2065,6 +2092,16 @@ class HomePage extends StatelessWidget {
         .where((tx) => tx.type == 'savings')
         .fold(0.0, (sum, tx) => sum + tx.amount);
 
+    // Latest auto-detected M-PESA transaction today (for the toast card).
+    final mpesaToday = todayTransactions
+        .where((tx) => tx.sourceTransactionId != null)
+        .toList()
+      ..sort((a, b) => b.date.compareTo(a.date));
+    final mpesaTx = mpesaToday.isNotEmpty ? mpesaToday.first : null;
+
+    // Consecutive active days (ending today or yesterday).
+    final streak = _computeStreak(provider.transactions);
+
     return Container(
       color: Theme.of(context).scaffoldBackgroundColor,
       child: SafeArea(
@@ -2087,80 +2124,100 @@ class HomePage extends StatelessWidget {
                   ],
                 ),
               ),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.center,
+            Row(
               children: [
-                Wrap(
-                  alignment: WrapAlignment.center,
-                  spacing: 20,
-                  runSpacing: 12,
-                  children: [
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(10),
-                      child: Image.asset(
-                        'assets/icon.png',
-                        height: 36,
-                        width: 36,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => const Icon(
-                            Icons.account_balance_wallet,
-                            size: 36,
-                            color: const Color(0xFF0FA34E)),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: Image.asset(
+                    'assets/icon.png',
+                    height: 38,
+                    width: 38,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => const Icon(
+                        Icons.account_balance_wallet,
+                        size: 38,
+                        color: const Color(0xFF0FA34E)),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        t['appName'] ?? 'StocKipa',
+                        style: TextStyle(
+                            fontSize: 22,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -0.4,
+                            color: Theme.of(context).brightness ==
+                                    Brightness.dark
+                                ? BigPlay.darkInk
+                                : BigPlay.lightInk),
                       ),
-                    ),
-                    const SizedBox(width: 10),
-                    Text(
-                      t['appName'] ?? 'StocKipa',
-                      style: TextStyle(
-                          fontSize: 26,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: -0.5,
+                      const SizedBox(height: 1),
+                      Text(
+                        t['karibuBoss'] ?? 'Karibu, Boss 👋',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
                           color:
                               Theme.of(context).brightness == Brightness.dark
-                                  ? BigPlay.lime
-                                  : BigPlay.lightInk),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  t['manageYourBusiness'] ?? 'Manage your business',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: Theme.of(context).brightness == Brightness.dark
-                        ? Colors.white70
-                        : Colors.black54,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).brightness == Brightness.dark
-                        ? Colors.white.withValues(alpha: 0.1)
-                        : Colors.white.withValues(alpha: 0.6),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.calendar_today, size: 16),
-                      const SizedBox(width: 8),
-                      Flexible(
-                        child: Text(
-                          currentDate,
-                          softWrap: true,
-                          style: const TextStyle(
-                              fontSize: 12, fontWeight: FontWeight.w500),
+                                  ? BigPlay.darkMuted
+                                  : BigPlay.lightMuted,
                         ),
                       ),
                     ],
                   ),
                 ),
+                if (streak > 0)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 10, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: (Theme.of(context).brightness == Brightness.dark
+                              ? BigPlay.lime
+                              : BigPlay.limeDeep)
+                          .withValues(
+                              alpha:
+                                  Theme.of(context).brightness ==
+                                          Brightness.dark
+                                      ? 0.16
+                                      : 0.12),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      '🔥 $streak-day streak',
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w800,
+                        color: Theme.of(context).brightness == Brightness.dark
+                            ? BigPlay.lime
+                            : BigPlay.limeDeep,
+                      ),
+                    ),
+                  ),
               ],
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 10),
+            Text(
+              _greetingFor(DateTime.now().hour, t),
+              style: TextStyle(
+                fontSize: 30,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.5,
+                height: 1.1,
+                color: Theme.of(context).brightness == Brightness.dark
+                    ? BigPlay.darkInk
+                    : BigPlay.lightInk,
+              ),
+            ),
+            DailyMoneySummary(
+              income: dailySales,
+              expenses: dailyExpenses,
+              savings: dailySavings,
+            ),
+            const SizedBox(height: 16),
             LayoutBuilder(
               builder: (context, constraints) {
                 final stacked = largeText || constraints.maxWidth < 360;
@@ -2210,12 +2267,8 @@ class HomePage extends StatelessWidget {
                 );
               },
             ),
-            const SizedBox(height: 20),
-            DailyMoneySummary(
-              income: dailySales,
-              expenses: dailyExpenses,
-              savings: dailySavings,
-            ),
+            const SizedBox(height: 16),
+            if (mpesaTx != null) _buildMpesaToast(context, mpesaTx),
             const GoalTrackerCard(),
             const SizedBox(height: 24),
             TransactionList(
@@ -2302,6 +2355,88 @@ class HomePage extends StatelessWidget {
                 ),
               ),
             ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  int _computeStreak(List<Transaction> txs) {
+    final days = txs
+        .map((t) => DateTime(t.date.year, t.date.month, t.date.day))
+        .toSet();
+    if (days.isEmpty) return 0;
+    final now = DateTime.now();
+    var cursor = DateTime(now.year, now.month, now.day);
+    if (!days.contains(cursor)) {
+      cursor = cursor.subtract(const Duration(days: 1));
+      if (!days.contains(cursor)) return 0;
+    }
+    int streak = 0;
+    while (days.contains(cursor)) {
+      streak++;
+      cursor = cursor.subtract(const Duration(days: 1));
+    }
+    return streak;
+  }
+
+  String _greetingFor(int hour, Map<String, String> t) {
+    if (hour < 12) return t['goodMorning'] ?? 'Good morning';
+    if (hour < 17) return t['goodAfternoon'] ?? 'Good afternoon';
+    return t['goodEvening'] ?? 'Good evening';
+  }
+
+  Widget _buildMpesaToast(BuildContext context, Transaction tx) {
+    final provider = Provider.of<AppProvider>(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final accent = isDark ? BigPlay.lime : BigPlay.limeDeep;
+    final ink = isDark ? BigPlay.darkInk : BigPlay.lightInk;
+    final party =
+        (tx.counterpartyName?.trim().isNotEmpty ?? false)
+            ? ' from ${tx.counterpartyName!.trim()}'
+            : '';
+    final sign = (tx.type == 'sale' || tx.type == 'savings') ? '+' : '−';
+
+    return CustomPaint(
+      painter: _DashedRoundedRectPainter(
+        color: accent.withValues(alpha: 0.6),
+        radius: 16,
+      ),
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        child: Row(
+          children: [
+            Icon(Icons.notifications_rounded, size: 16, color: accent),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'M-Pesa · $sign${provider.formatCurrency(tx.amount)}$party',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                    fontSize: 11, fontWeight: FontWeight.w700, color: ink),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Container(
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              decoration: BoxDecoration(
+                color: accent,
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Text(
+                provider.translations['addedChip'] ?? 'Added ✓',
+                style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w800,
+                  color: isDark
+                      ? const Color(0xFF04150A)
+                      : Colors.white,
+                ),
+              ),
+            ),
           ],
         ),
       ),
@@ -3275,13 +3410,11 @@ class _TrackingPageState extends State<TrackingPage> {
                                 padding:
                                     const EdgeInsets.symmetric(vertical: 12),
                                 decoration: BoxDecoration(
-                                  gradient: isSelected
-                                      ? const LinearGradient(
-                                          colors: [
-                                            Color(0xFF0FA34E),
-                                            Color(0xFF1ED760)
-                                          ],
-                                        )
+                                  color: isSelected
+                                      ? (Theme.of(context).brightness ==
+                                              Brightness.dark
+                                          ? BigPlay.lime
+                                          : BigPlay.limeDeep)
                                       : null,
                                   borderRadius: BorderRadius.circular(16),
                                 ),
@@ -3289,7 +3422,12 @@ class _TrackingPageState extends State<TrackingPage> {
                                   label,
                                   textAlign: TextAlign.center,
                                   style: TextStyle(
-                                    color: isSelected ? Colors.white : null,
+                                    color: isSelected
+                                        ? (Theme.of(context).brightness ==
+                                                Brightness.dark
+                                            ? const Color(0xFF04150A)
+                                            : Colors.white)
+                                        : null,
                                     fontWeight: isSelected
                                         ? FontWeight.bold
                                         : FontWeight.normal,
@@ -5248,7 +5386,7 @@ class GoalTrackerCard extends StatelessWidget {
                     fontSize: 12,
                     fontWeight: FontWeight.bold,
                     color: isMet
-                        ? Colors.green
+                        ? const Color(0xFF0E9F8A)
                         : (isLimit ? Colors.red : Colors.grey),
                   ),
                 ),
@@ -5257,11 +5395,11 @@ class GoalTrackerCard extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           ClipRRect(
-            borderRadius: BorderRadius.circular(4),
+            borderRadius: BorderRadius.circular(999),
             child: LinearProgressIndicator(
               value: progress,
-              minHeight: 6,
-              backgroundColor: color.withValues(alpha: 0.1),
+              minHeight: 10,
+              backgroundColor: color.withValues(alpha: 0.16),
               valueColor: AlwaysStoppedAnimation<Color>(color),
             ),
           ),
@@ -5798,6 +5936,79 @@ class _StockFormState extends State<StockForm> {
   }
 }
 
+class _IncomeSparkPainter extends CustomPainter {
+  final List<double> values;
+  final Color color;
+
+  _IncomeSparkPainter(this.values, this.color);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (values.length < 2) return;
+    final maxV = values.reduce((a, b) => a > b ? a : b);
+    if (maxV <= 0) return;
+    final path = Path();
+    for (var i = 0; i < values.length; i++) {
+      final x = size.width * i / (values.length - 1);
+      final y = size.height -
+          (size.height * 0.82 * (values[i] / maxV)) -
+          size.height * 0.09;
+      if (i == 0) {
+        path.moveTo(x, y);
+      } else {
+        path.lineTo(x, y);
+      }
+    }
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.2
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    canvas.drawPath(path, paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _IncomeSparkPainter oldDelegate) =>
+      oldDelegate.values != values || oldDelegate.color != color;
+}
+
+class _DashedRoundedRectPainter extends CustomPainter {
+  final Color color;
+  final double radius;
+  final double strokeWidth;
+
+  _DashedRoundedRectPainter({
+    required this.color,
+    required this.radius,
+    this.strokeWidth = 1.5,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    final rrect = RRect.fromRectAndRadius(
+        rect.deflate(strokeWidth / 2), Radius.circular(radius));
+    final path = Path()..addRRect(rrect);
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = strokeWidth;
+    for (final metric in path.computeMetrics()) {
+      double start = 0;
+      while (start < metric.length) {
+        final next = start + 5;
+        canvas.drawPath(metric.extractPath(start, next), paint);
+        start = next + 4;
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _DashedRoundedRectPainter oldDelegate) =>
+      oldDelegate.color != color;
+}
+
 class DailyMoneySummary extends StatelessWidget {
   final double income;
   final double expenses;
@@ -5822,27 +6033,88 @@ class DailyMoneySummary extends StatelessWidget {
     final teal = isDark ? BigPlay.teal : BigPlay.tealDeep;
     final surface = isDark ? BigPlay.darkSurface : BigPlay.lightSurface;
     final lineColor = isDark ? BigPlay.darkLine : BigPlay.lightLine;
-    final muted = isDark ? BigPlay.darkMuted : BigPlay.lightMuted;
     final ink = isDark ? BigPlay.darkInk : BigPlay.lightInk;
+    final muted = isDark ? BigPlay.darkMuted : BigPlay.lightMuted;
+    final chipBg = isDark ? const Color(0xFF1D2420) : const Color(0xFFEDF0EA);
 
-    Widget statColumn(String label, double amount, Color color) {
-      return Expanded(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.center,
+    // Last 7 days of money-in for the sparkline + yesterday comparison.
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final List<double> weekIncome = [];
+    for (var i = 6; i >= 0; i--) {
+      final day = today.subtract(Duration(days: i));
+      weekIncome.add(provider.transactions
+          .where((tx) =>
+              tx.type == 'sale' &&
+              tx.date.year == day.year &&
+              tx.date.month == day.month &&
+              tx.date.day == day.day)
+          .fold(0.0, (sum, tx) => sum + tx.amount));
+    }
+    final yesterdayIncome =
+        weekIncome.length >= 2 ? weekIncome[weekIncome.length - 2] : 0.0;
+    final int? trendPct = yesterdayIncome > 0 && income > 0
+        ? (((income - yesterdayIncome) / yesterdayIncome) * 100).round()
+        : null;
+
+    Widget? trendChip;
+    if (trendPct != null) {
+      final up = trendPct >= 0;
+      final c = up ? accent : danger;
+      trendChip = Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        decoration: BoxDecoration(
+          color: c.withValues(alpha: isDark ? 0.16 : 0.12),
+          borderRadius: BorderRadius.circular(999),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Text(label.toUpperCase(),
+            Icon(
+                up
+                    ? Icons.trending_up_rounded
+                    : Icons.trending_down_rounded,
+                size: 12,
+                color: c),
+            const SizedBox(width: 3),
+            Text(
+              '${up ? '+' : ''}$trendPct% ${t['vsYesterday'] ?? 'vs yesterday'}',
+              style: TextStyle(
+                  fontSize: 10, fontWeight: FontWeight.w800, color: c),
+            ),
+          ],
+        ),
+      );
+    }
+
+    Widget dotChip(String label, double amount, Color dotColor) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        decoration: BoxDecoration(
+          color: chipBg,
+          borderRadius: BorderRadius.circular(999),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 6,
+              height: 6,
+              decoration:
+                  BoxDecoration(color: dotColor, shape: BoxShape.circle),
+            ),
+            const SizedBox(width: 5),
+            Flexible(
+              child: Text(
+                '$label · ${provider.formatCurrency(amount)}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                    fontSize: 9,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 1.1,
-                    color: muted)),
-            const SizedBox(height: 3),
-            Text(provider.formatCurrency(amount),
-                style: TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.3,
-                    color: color)),
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w700,
+                    color: ink),
+              ),
+            ),
           ],
         ),
       );
@@ -5866,50 +6138,49 @@ class DailyMoneySummary extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  t['dailySummary'] ?? "Today's Performance",
-                  style: TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 1.2,
-                      color: accent),
-                ),
-              ),
-              Icon(Icons.trending_up_rounded, size: 16, color: accent),
-            ],
+          Text(
+            t['cashInToday'] ?? 'CASH IN · TODAY',
+            style: TextStyle(
+                fontSize: 10,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 1.2,
+                color: accent),
           ),
           const SizedBox(height: 6),
           Text(
             provider.formatCurrency(income),
             style: TextStyle(
-                fontSize: 36,
+                fontSize: 44,
                 fontWeight: FontWeight.w800,
-                letterSpacing: -1,
-                height: 1.1,
+                letterSpacing: -1.5,
+                height: 1.05,
                 color: accent),
           ),
-          const SizedBox(height: 2),
-          Text(
-            t['moneyIn'] ?? 'Money In',
-            style: TextStyle(
-                fontSize: 11, fontWeight: FontWeight.w600, color: muted),
-          ),
-          const SizedBox(height: 14),
-          Container(
-            height: 1,
-            color: lineColor,
-            margin: const EdgeInsets.only(bottom: 12),
-          ),
+          const SizedBox(height: 8),
           Row(
             children: [
-              statColumn(t['totalExpenses'] ?? 'Expenses', expenses, danger),
-              Container(width: 1, height: 26, color: lineColor),
-              statColumn(t['savings'] ?? 'Savings', savings, teal),
-              Container(width: 1, height: 26, color: lineColor),
-              statColumn(t['profit'] ?? 'Net', income - expenses, ink),
+              if (trendChip != null) ...[
+                trendChip,
+                const SizedBox(width: 10),
+              ],
+              Expanded(
+                child: SizedBox(
+                  height: 30,
+                  child: CustomPaint(
+                    painter: _IncomeSparkPainter(weekIncome, accent),
+                    size: Size.infinite,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 7,
+            runSpacing: 7,
+            children: [
+              dotChip(t['totalExpenses'] ?? 'Expenses', expenses, danger),
+              dotChip(t['savings'] ?? 'Savings', savings, teal),
             ],
           ),
         ],
